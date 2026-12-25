@@ -1,10 +1,52 @@
+* { box-sizing: border-box; }
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  background: #fffaf0;
+  color: #2b2118;
+  font: 1rem/1.5 system-ui, sans-serif;
 }
 
 main {
-  max-width: 40rem;
+  max-width: 36rem;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 1.25rem;
 }
+
+h1 { margin: 0 0 1rem; color: #a63c06; }
+
+ul, ol { list-style: none; margin: 1rem 0; padding: 0; }
+
+button, input {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #a63c06;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+button { cursor: pointer; }
+button:hover:enabled { background: #fdebd8; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.items li + li, .phrases li + li { margin-top: 0.75rem; }
+.items button { width: 100%; text-align: left; }
+.items span, .items strong, .phrases span, .phrases strong, .hint span, .hint strong { display: block; }
+
+.prices { display: flex; gap: 1.5rem; margin: 0; }
+.prices dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+
+.chat li { max-width: 85%; margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: #fdebd8; }
+.chat .you { margin-left: auto; background: #e3efe0; }
+.chat b { display: block; font-size: 0.85rem; }
+
+form, .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+form label { width: 100%; }
+form input { flex: 1 1 100%; }
+.actions { margin-top: 1rem; }
+
+.hint { padding: 0.75rem; border-left: 4px solid #a63c06; background: #fff; }
+.hint button { margin-top: 0.5rem; }
+.error { padding: 0.75rem; border-radius: 0.5rem; background: #fbdcdc; }

@@ -2,7 +2,7 @@
 
 A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon.
 
-> Work in progress: the project skeleton runs, but the game is not playable yet.
+> Work in progress: you can play a full round by typing. The mic and the Sarvam models are not connected yet, so a simple keyword matcher stands in for the shopkeeper.
 
 ## Setup
 
@@ -30,3 +30,10 @@ npm run dev
 Open http://localhost:5173.
 
 To serve everything from Python instead, run `npm run build` in `frontend`, restart the backend and open http://localhost:8000.
+
+## Tests
+
+```sh
+cd backend
+pytest
+```
