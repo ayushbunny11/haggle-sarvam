@@ -1,6 +1,6 @@
 """Stand-in for Sarvam so the game can be played without a key.
 
-It only spots keywords. sarvam.py will replace rate() and reply().
+It only spots keywords. Its replies are also the fallback when the model's fail.
 """
 
 import re
@@ -15,17 +15,18 @@ RUDE = {"stupid", "idiot", "cheat", "thief", "shut", "muttal", "முட்ட�
 ACCEPT = {"eduthukkuren", "எடுத்துக்குறேன்", "deal"}
 
 REPLIES = {
-    "lower": "Hmm, nalla pesureenga! Sari, ungalukkaaga {price} rupees.",
-    "same": "Illa illa, {price} rupees dhaan. Try some Tamil, my friend!",
-    "lowest": "Ayyo, {price} rupees is my last price! I cannot go lower.",
-    "repeated": "You said that already! Still {price} rupees.",
-    "unclear": "Enna? I did not follow. Now it is {price} rupees.",
-    "rude": "Ayyo! Is that how you talk? {price} rupees now!",
-    "deal": "Sari, deal! {price} rupees. Nandri!",
+    "lower": ("ஹ்ம்ம், சரி, உங்களுக்காக {price} rupees.", "Hmm, sari, ungalukkaaga {price} rupees.", "Hmm, all right, for you {price} rupees."),
+    "same": ("இல்ல இல்ல, {price} rupees தான்.", "Illa illa, {price} rupees dhaan.", "No no, it is {price} rupees."),
+    "lowest": ("ஐயோ, {price} rupees தான் கடைசி விலை!", "Ayyo, {price} rupees dhaan kadaisi vilai!", "Oh no, {price} rupees is the last price!"),
+    "repeated": ("அதையே சொல்றீங்க! {price} rupees தான்.", "Adhaiye solreenga! {price} rupees dhaan.", "You are saying the same thing! It is {price} rupees."),
+    "unclear": ("என்ன? புரியல. {price} rupees.", "Enna? Puriyala. {price} rupees.", "What? I did not understand. {price} rupees."),
+    "rude": ("ஐயோ! இப்படியா பேசுவீங்க? {price} rupees!", "Ayyo! Ippadiya pesuveenga? {price} rupees!", "Oh! Is that how you talk? {price} rupees!"),
+    "deal": ("சரி, deal! {price} rupees. நன்றி!", "Sari, deal! {price} rupees. Nandri!", "All right, deal! {price} rupees. Thank you!"),
 }
+OPENING = ("வாங்க வாங்க! {price} rupees. Best quality!", "Vaanga vaanga! {price} rupees. Best quality!", "Come, come! {price} rupees. Best quality!")
 
 
-def rate(line):
+def rate(line, game=None):
     words = re.findall(r"[a-z]+|[\u0b80-\u0bff]+", line.casefold())
     found = set(words)
     tamil = sum(w in TAMIL or bool(TAMIL_SCRIPT.search(w)) for w in words)
@@ -39,5 +40,13 @@ def rate(line):
     )
 
 
-def reply(outcome, price):
-    return REPLIES[outcome].format(price=price)
+def reply(outcome, game, market=None):
+    return fill(REPLIES[outcome], game.price)
+
+
+def fill(line, price):
+    return dict(zip(("tamil", "say", "meaning"), (text.format(price=price) for text in line)))
+
+
+def finish(reply, market):
+    return {**reply, "audio": None}

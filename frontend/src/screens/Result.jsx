@@ -1,4 +1,4 @@
-export default function Result({ round, onAgain }) {
+export default function Result({ round, last, onAgain }) {
   const { won, saved, phrases } = round.result
   const deal = round.status === 'deal'
   const savedText = saved > 0 ? `You saved ₹${saved}.` : 'You saved nothing this time.'
@@ -11,6 +11,7 @@ export default function Result({ round, onAgain }) {
           ? `Final price ₹${round.price}, target ₹${round.item.target}. ${savedText}`
           : `The last price was ₹${round.price}. No deal, so no score.`}
       </p>
+      {deal && last?.who === 'shopkeeper' && <p className="hint"><strong>{last.say}</strong><span>{last.meaning}</span></p>}
       <h3>Try these next time</h3>
       <ul className="phrases">
         {phrases.map((phrase) => (

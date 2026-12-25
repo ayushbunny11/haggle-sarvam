@@ -2,6 +2,7 @@
   "language": "Tamil",
   "language_code": "ta-IN",
   "shopkeeper": "Murugan",
+  "voice": "ilango_ta_customer",
   "items": [
     { "id": "mangoes", "name": "Mangoes, 1 kg", "tamil": "மாம்பழம்", "opening": 200, "target": 120, "floor": 90, "step": 5 },
     { "id": "lamp", "name": "Brass lamp", "tamil": "குத்துவிளக்கு", "opening": 1800, "target": 1100, "floor": 850, "step": 10 },

@@ -42,11 +42,19 @@ button:disabled { opacity: 0.5; cursor: default; }
 .chat .you { margin-left: auto; background: #e3efe0; }
 .chat b { display: block; font-size: 0.85rem; }
 
+.chat small { display: block; opacity: 0.8; }
+.chat button { min-height: 2rem; margin-top: 0.4rem; padding: 0.1rem 0.6rem; font-size: 0.85rem; }
+
 form, .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 form label { width: 100%; }
-form input { flex: 1 1 100%; }
+form { margin-top: 1rem; }
+form input { flex: 1; min-width: 0; }
 .actions { margin-top: 1rem; }
 
 .hint { padding: 0.75rem; border-left: 4px solid #a63c06; background: #fff; }
 .hint button { margin-top: 0.5rem; }
 .error { padding: 0.75rem; border-radius: 0.5rem; background: #fbdcdc; }
+
+.mic, .mic:hover:enabled { background: #a63c06; color: #fff; font-weight: 700; }
+.mic { flex: 1; min-height: 3.5rem; }
+.mic.recording, .mic.recording:hover:enabled { background: #b00020; border-color: #b00020; }

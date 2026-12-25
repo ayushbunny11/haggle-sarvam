@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 MAX_TURNS = 6
 # Each is a share of the gap between the opening price and the floor.
-BEST_DROP = 0.22
+BEST_DROP = 0.24
 RUDE_RISE = 0.10
 UNCLEAR_RISE = 0.05
 # Even perfect manners only earn this much of the drop in plain English.
@@ -30,6 +30,7 @@ class Round:
     price: int = 0
     status: str = "open"  # open, final_offer, deal or walked
     lines: list[str] = field(default_factory=list)
+    replies: list[dict] = field(default_factory=list)
 
     def __post_init__(self):
         self.price = self.item["opening"]

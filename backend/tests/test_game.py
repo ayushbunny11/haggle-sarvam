@@ -4,6 +4,7 @@ import pytest
 
 from app.game import MAX_TURNS, Rating, Round
 from app.main import MARKET
+from app.sarvam import checked
 from app.standin import rate
 
 GOOD = Rating(politeness=1, tactic=1, tamil=1)
@@ -81,3 +82,10 @@ def test_reading_the_hints_wins(game, script):
         game.play(hint[script], rate(hint[script]))
     game.accept()
     assert game.won
+
+
+def test_replies_must_quote_the_real_price():
+    good = '{"tamil": "சரி, 175 ரூபாய்", "say": "Sari, 175 rubaai", "meaning": "All right, 175 rupees"}'
+    assert checked(good, 175)["meaning"] == "All right, 175 rupees"
+    with pytest.raises(ValueError):
+        checked(good, 150)

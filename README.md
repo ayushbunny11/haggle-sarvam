@@ -2,7 +2,18 @@
 
 A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon.
 
-> Work in progress: you can play a full round by typing. The mic and the Sarvam models are not connected yet, so a simple keyword matcher stands in for the shopkeeper.
+> Work in progress: you can play a full spoken round.
+
+## How it works
+
+| Step | Sarvam model | Job |
+|---|---|---|
+| Listen | Saaras v4 | Turns mixed Tamil and English speech into text |
+| Rate | Sarvam Prism | Scores each line for politeness, tactic and Tamil |
+| Reply | Sarvam 105B Conversations | Writes the shopkeeper's line |
+| Speak | Bulbul V4 Flash | Voices the shopkeeper |
+
+The models never set the price. `backend/app/game.py` does, from the scores.
 
 ## Setup
 
@@ -30,6 +41,8 @@ npm run dev
 Open http://localhost:5173.
 
 To serve everything from Python instead, run `npm run build` in `frontend`, restart the backend and open http://localhost:8000.
+
+Without a Sarvam key you can still play by typing, against a simple keyword matcher.
 
 ## Tests
 
