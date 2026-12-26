@@ -186,8 +186,9 @@ button.chip[aria-label] { font-size: 1.4rem; }
 .controls { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
 .controls button:not(.mic) { min-width: 62px; height: 56px; border-radius: 18px; background: var(--paper); font: 700 0.8rem var(--title); }
 .mic { display: grid; width: 76px; height: 76px; border-radius: 26px; background: var(--purple); color: #fff; box-shadow: 0 10px 24px rgba(68, 50, 230, 0.45); place-items: center; }
-.mic.on { background: #d3123c; animation: pulse 1.2s infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 12px rgba(211, 18, 60, 0.18); } }
+.mic.on { animation: pulse 1.8s infinite; }
+.mic.hearing { background: #0b7d4f; animation-duration: 0.7s; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 12px rgba(68, 50, 230, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
 
 form { display: flex; gap: 8px; padding: 4px 0; }

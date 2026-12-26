@@ -151,15 +151,38 @@ def brief(error):
 
 
 def speak(text, market):
-    """Return MP3 audio as base64, or None if the voice is unavailable."""
-    try:
-        return client().text_to_speech.convert(
-            text=text,
-            language_code=market["language_code"],
-            model="bulbul:v4-flash",
-            speaker=market["voice"],
-            output_audio_codec="mp3",
-        ).audios[0]
-    except Exception as error:
-        log.warning("No voice for this line: %s", brief(error))
-        return None
+    """Yield MP3 audio as it is made, so the voice can start early."""
+    yield from client().text_to_speech.convert_stream(
+        text=spoken(text),
+        language_code=market["language_code"],
+        model="bulbul:v4-flash",
+        speaker=market["voice"],
+        output_audio_codec="mp3",
+    )
+
+
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def spoken(text):
+    """Swap digits for English words, or the voice reads them in formal Tamil."""
+    text = re.sub(r"(?<=\d),(?=\d)", "", text)
+    return re.sub(r"\d+", lambda match: number_words(int(match.group())), text)
+
+
+def number_words(n):
+    """Say a number the way shops do: 150 is "one fifty"."""
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + (f" {ONES[n % 10]}" if n % 10 else "")
+    if n < 1000:
+        hundreds, rest = divmod(n, 100)
+        if rest < 10:
+            return f"{ONES[hundreds]} hundred" + (f" {ONES[rest]}" if rest else "")
+        return f"{ONES[hundreds]} {number_words(rest)}"
+    if n < 100_000:
+        thousands, rest = divmod(n, 1000)
+        return f"{number_words(thousands)} thousand" + (f" {number_words(rest)}" if rest else "")
+    return str(n)

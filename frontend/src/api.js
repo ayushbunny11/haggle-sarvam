@@ -25,4 +25,4 @@ export function sendSpeech(id, audio) {
 }
 export const acceptPrice = (id) => call(`/rounds/${id}/accept`, {})
 export const walkAway = (id) => call(`/rounds/${id}/walk-away`, {})
-export const getVoice = (id, text) => call(`/rounds/${id}/voice`, { text })
+export const voiceUrl = (id, text) => `/api/rounds/${id}/voice?text=${encodeURIComponent(text)}`

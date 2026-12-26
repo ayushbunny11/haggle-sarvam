@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.game import FREE_LINES, MAX_TURNS, Rating, Round
 from app.main import MARKET, app
-from app.sarvam import checked
+from app.sarvam import checked, spoken
 from app.standin import judge
 
 GOOD = Rating(politeness=1, tactic=1, tamil=1)
@@ -156,6 +156,20 @@ def test_replies_may_say_one_kilo():
     assert checked(line("1 கிலோவுக்கு 175 ரூபா", "1 kilovukku 175 ruba", "1 kg is 175 rupees"), 175)
     with pytest.raises(ValueError):
         checked(line("1 ரூபா, 175 ரூபா", "1 ruba, 175 ruba", "1 rupee, 175 rupees"), 175)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("1 kilo 150", "one kilo one fifty"),
+        ("205", "two hundred five"),
+        ("90", "ninety"),
+        ("1,480 ரூபா", "one thousand four eighty ரூபா"),
+        ("3000", "three thousand"),
+    ],
+)
+def test_numbers_are_spoken_in_english(text, said):
+    assert spoken(text) == said
 
 
 def test_replies_must_use_the_right_scripts():

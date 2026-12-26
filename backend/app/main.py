@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -29,10 +30,6 @@ rounds: dict[str, Round] = {}  # in memory, so a restart ends every round
 
 class NewRound(BaseModel):
     item_id: str
-
-
-class Voice(BaseModel):
-    text: str = Field(min_length=1, max_length=300)
 
 
 class Line(BaseModel):
@@ -70,8 +67,8 @@ def lesson(turn, game):
     return None
 
 
-def view(round_id, audio=None):
-    """What the page needs to draw the round, plus sound for the newest reply."""
+def view(round_id):
+    """What the page needs to draw the round."""
     game = rounds[round_id]
     return {
         "id": round_id,
@@ -88,7 +85,6 @@ def view(round_id, audio=None):
             for t in game.turns
         ],
         "hints": unused_hints(game),
-        "audio": audio,
     }
 
 
@@ -112,12 +108,11 @@ def start(body: NewRound):
         raise HTTPException(404, "We don't sell that.")
     game = Round(ITEMS[body.item_id])
     game.greeting = shopkeeper.reply(game, MARKET)
-    audio = shopkeeper.speak(game.greeting["tamil"], MARKET)
     while len(rounds) >= MAX_ROUNDS:
         rounds.pop(next(iter(rounds)), None)
     round_id = uuid4().hex
     rounds[round_id] = game
-    return view(round_id, audio)
+    return view(round_id)
 
 
 @app.post("/api/rounds/{round_id}/turns")
@@ -165,33 +160,48 @@ def take_turn(round_id, get_line):
     turn.teach = lesson(turn, game)
     turn.reply = shopkeeper.reply(game, MARKET)
     marks.append(("reply", time.perf_counter()))
-    audio = shopkeeper.speak(turn.reply["tamil"], MARKET)
-    marks.append(("speak", time.perf_counter()))
 
     steps = {name: round(end - begin, 2) for (_, begin), (name, end) in zip(marks, marks[1:])}
     log.info("%s offer=%s %s total=%.2fs %s", turn.outcome, offer, steps, marks[-1][1] - marks[0][1], rating)
-    return view(round_id, audio)
+    return view(round_id)
 
 
-sounds: dict[str, str] = {}
+sounds: dict[str, bytes] = {}
 MAX_SOUNDS = 300
 
 
-@app.post("/api/rounds/{round_id}/voice")
-def voice(round_id: str, body: Voice):
+@app.get("/api/rounds/{round_id}/voice")
+def voice(round_id: str, text: str):
     """Say a hint or a line from this round. Nothing else, so it can't be misused."""
     game = find(round_id)
-    known = [*hints_for(game.item), *(turn.shown for turn in game.turns), game.greeting, *(turn.reply for turn in game.turns), *(turn.teach for turn in game.turns if turn.teach)]
-    if body.text not in [line["tamil"] for line in known]:
+    known = [*hints_for(game.item), game.greeting]
+    for turn in game.turns:
+        known += [turn.shown, turn.reply, turn.teach or {}]
+    if not text or text not in [line.get("tamil") for line in known]:
         raise HTTPException(404, "I don't know that line.")
-    if body.text not in sounds:
-        audio = shopkeeper.speak(body.text, MARKET)
-        if audio is None:
-            raise HTTPException(503, "The voice is not available right now.")
-        while len(sounds) >= MAX_SOUNDS:
-            sounds.pop(next(iter(sounds)), None)
-        sounds[body.text] = audio
-    return {"audio": sounds[body.text]}
+    if not VOICE:
+        raise HTTPException(503, "Voice is off because no Sarvam key is set.")
+    if text in sounds:
+        return Response(sounds[text], media_type="audio/mpeg")
+    chunks = sarvam.speak(text, MARKET)
+    try:
+        first = next(chunks)  # so a failure is still a proper error
+    except Exception as error:
+        log.warning("No voice for this line: %s", sarvam.brief(error))
+        raise HTTPException(503, "The voice is not available right now.")
+    return StreamingResponse(remember(text, first, chunks), media_type="audio/mpeg")
+
+
+def remember(text, first, chunks):
+    """Pass the audio on as it arrives, and keep it for Replay."""
+    heard = [first]
+    yield first
+    for chunk in chunks:
+        heard.append(chunk)
+        yield chunk
+    while len(sounds) >= MAX_SOUNDS:
+        sounds.pop(next(iter(sounds)), None)
+    sounds[text] = b"".join(heard)
 
 
 @app.post("/api/rounds/{round_id}/accept")

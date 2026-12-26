@@ -52,7 +52,3 @@ def rate(line):
 def reply(game, market):
     outcome = game.turns[-1].outcome if game.turns else "greeting"
     return dict(zip(("tamil", "say", "meaning"), (text.format(price=game.price) for text in REPLIES[outcome])))
-
-
-def speak(text, market):
-    return None
