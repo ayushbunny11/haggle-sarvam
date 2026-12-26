@@ -1,11 +1,12 @@
-"""Checks the price rules in app/game.py."""
+"""Checks the price rules, and that replies stick to them."""
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.game import MAX_TURNS, Rating, Round
-from app.main import MARKET
+from app.main import MARKET, app
 from app.sarvam import checked
-from app.standin import rate
+from app.standin import judge
 
 GOOD = Rating(politeness=1, tactic=1, tamil=1)
 ENGLISH = Rating(politeness=1, tactic=1, tamil=0)
@@ -41,7 +42,7 @@ def test_price_stays_above_the_floor(game):
 
 def test_says_so_at_the_lowest_price(game):
     game.price = game.item["floor"]
-    assert game.play("line", GOOD) == "lowest"
+    assert game.play("line", GOOD).outcome == "lowest"
 
 
 @pytest.mark.parametrize("bad", [Rating(rude=True), Rating(clear=False)])
@@ -53,14 +54,14 @@ def test_rude_or_unclear_lines_raise_the_price(game, bad):
 def test_repeating_a_line_earns_nothing(game):
     game.play("Konjam korachu kudunga!", GOOD)
     price = game.price
-    assert game.play("konjam korachu kudunga", GOOD) == "repeated"
+    assert game.play("konjam korachu kudunga", GOOD).outcome == "repeated"
     assert game.price == price
 
 
 def test_accepting_closes_at_the_current_price(game):
     game.play("line", GOOD)
     price = game.price
-    assert game.play("sari", Rating(accepts=True)) == "deal"
+    assert game.play("sari", Rating(accepts=True)).outcome == "deal"
     assert game.price == price
 
 
@@ -78,14 +79,64 @@ def test_walking_away_saves_nothing(game):
 
 @pytest.mark.parametrize("script", ["say", "tamil"])
 def test_reading_the_hints_wins(game, script):
-    for hint in MARKET["hints"]:
-        game.play(hint[script], rate(hint[script]))
+    for hint in MARKET["hints"][:MAX_TURNS]:
+        rating, offer, _ = judge(hint[script], game)
+        game.play(hint[script], rating, offer)
     game.accept()
     assert game.won
 
 
+def test_a_lowball_earns_nothing(game):
+    turn = game.play("too low", GOOD, game.item["floor"] - 1)
+    assert (turn.outcome, turn.change) == ("lowball", 0)
+
+
+def test_a_fair_offer_lowers_the_price_but_not_below_it(game):
+    offer = game.item["target"]
+    for n in range(MAX_TURNS):
+        turn = game.play(f"offer {n}", GOOD, offer)
+        assert game.price >= offer
+        if turn.outcome == "deal":
+            break
+    assert game.price == offer and game.won
+
+
+def test_offering_the_asking_price_or_more_is_a_deal(game):
+    assert game.play("fine", GOOD, game.price * 2).outcome == "deal"
+    assert game.price == game.item["opening"]
+
+
+def test_saying_deal_with_a_lower_offer_does_not_accept_the_asking_price(game):
+    turn = game.play("deal at this?", Rating(accepts=True), game.item["floor"])
+    assert turn.outcome != "deal"
+
+
+def test_a_rude_offer_is_still_rude(game):
+    assert game.play("rude", Rating(rude=True), game.price).outcome == "rude"
+
+
+def line(tamil="சரி, 175 ரூபா", say="Sari, 175 ruba", meaning="All right, 175 rupees"):
+    return {"tamil": tamil, "say": say, "meaning": meaning}
+
+
 def test_replies_must_quote_the_real_price():
-    good = '{"tamil": "சரி, 175 ரூபாய்", "say": "Sari, 175 rubaai", "meaning": "All right, 175 rupees"}'
-    assert checked(good, 175)["meaning"] == "All right, 175 rupees"
+    assert checked(line(), 175) == line()
     with pytest.raises(ValueError):
-        checked(good, 150)
+        checked(line(), 150)
+
+
+def test_replies_may_repeat_the_offer_but_no_other_price():
+    shocked = line("50? 175 ரூபா", "50? 175 ruba", "50? 175 rupees")
+    assert checked(shocked, 175, 50)
+    with pytest.raises(ValueError):
+        checked(shocked, 175)
+
+
+def test_replies_must_use_the_right_scripts():
+    with pytest.raises(ValueError):
+        checked(line(say="சரி, 175"), 175)
+
+
+def test_the_page_never_learns_the_floor():
+    client = TestClient(app)
+    assert "floor" not in client.get("/api/market").text

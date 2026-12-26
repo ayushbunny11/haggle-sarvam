@@ -9,24 +9,28 @@ from .game import Rating
 
 TAMIL_SCRIPT = re.compile(r"[\u0b80-\u0bff]")
 POLITE = {"anna", "akka", "please", "nandri", "vanakkam", "kudunga", "sollunga", "அண்ணா", "அக்கா", "நன்றி", "வணக்கம்", "குடுங்க", "சொல்லுங்க"}
-TACTIC = {"adhigam", "kammiya", "korachu", "rendu", "adikkadi", "kadaisi", "expensive", "cheaper", "discount", "two", "often", "last", "அதிகம்", "கம்மியா", "குறைச்சு", "ரெண்டு", "அடிக்கடி", "கடைசி"}
-TAMIL = {"anna", "akka", "nandri", "vanakkam", "konjam", "korachu", "kudunga", "vilai", "romba", "adhigam", "pakkathu", "kadaila", "kammiya", "irukku", "rendu", "vaanguren", "nalla", "sollunga", "naan", "adikkadi", "varuven", "kadaisi", "sari", "eduthukkuren"}
+TACTIC = {"adhigam", "kammiya", "korachu", "rendu", "adikkadi", "kadaisi", "expensive", "cheaper", "discount", "two", "often", "last", "vera", "kammi", "அதிகம்", "கம்மியா", "கொறச்சு", "குறைச்சு", "வேற", "கம்மி", "ரெண்டு", "அடிக்கடி", "கடைசி"}
+TAMIL = {"anna", "akka", "nandri", "vanakkam", "konjam", "korachu", "kudunga", "vilai", "romba", "adhigam", "pakkathu", "kadaila", "kammiya", "irukku", "rendu", "vaanguren", "nalla", "sollunga", "naan", "adikkadi", "varuven", "kadaisi", "vera", "paakuren", "evlo", "kammi", "pannuveenga", "ruba", "nooru", "sari", "eduthukkuren"}
 RUDE = {"stupid", "idiot", "cheat", "thief", "shut", "muttal", "முட்டாள்"}
 ACCEPT = {"eduthukkuren", "எடுத்துக்குறேன்", "deal"}
 
 REPLIES = {
-    "lower": ("ஹ்ம்ம், சரி, உங்களுக்காக {price} rupees.", "Hmm, sari, ungalukkaaga {price} rupees.", "Hmm, all right, for you {price} rupees."),
-    "same": ("இல்ல இல்ல, {price} rupees தான்.", "Illa illa, {price} rupees dhaan.", "No no, it is {price} rupees."),
-    "lowest": ("ஐயோ, {price} rupees தான் கடைசி விலை!", "Ayyo, {price} rupees dhaan kadaisi vilai!", "Oh no, {price} rupees is the last price!"),
-    "repeated": ("அதையே சொல்றீங்க! {price} rupees தான்.", "Adhaiye solreenga! {price} rupees dhaan.", "You are saying the same thing! It is {price} rupees."),
-    "unclear": ("என்ன? புரியல. {price} rupees.", "Enna? Puriyala. {price} rupees.", "What? I did not understand. {price} rupees."),
-    "rude": ("ஐயோ! இப்படியா பேசுவீங்க? {price} rupees!", "Ayyo! Ippadiya pesuveenga? {price} rupees!", "Oh! Is that how you talk? {price} rupees!"),
-    "deal": ("சரி, deal! {price} rupees. நன்றி!", "Sari, deal! {price} rupees. Nandri!", "All right, deal! {price} rupees. Thank you!"),
+    "greeting": ("வாங்க வாங்க! நல்ல சரக்கு, {price} ரூபா!", "Vaanga vaanga! Nalla sarakku, {price} ruba!", "Come, come! Good stuff, {price} rupees!"),
+    "lowball": ("என்னங்க இது? முடியாதுங்க! {price} ரூபா.", "Ennanga idhu? Mudiyadhunga! {price} ruba.", "What is this? Impossible! {price} rupees."),
+    "lower": ("ஹ்ம்ம், சரி, உங்களுக்காக {price} ரூபா.", "Hmm, sari, ungalukkaaga {price} ruba.", "Hmm, all right, for you {price} rupees."),
+    "same": ("இல்ல இல்ல, {price} ரூபா தான்.", "Illa illa, {price} ruba dhaan.", "No no, it is {price} rupees."),
+    "lowest": ("ஐயோ, {price} ரூபா தான் கடைசி விலை!", "Ayyo, {price} ruba dhaan kadaisi vilai!", "Oh no, {price} rupees is the last price!"),
+    "repeated": ("அதையே சொல்றீங்க! {price} ரூபா தான்.", "Adhaiye solreenga! {price} ruba dhaan.", "You are saying the same thing! It is {price} rupees."),
+    "unclear": ("என்ன? புரியல. {price} ரூபா.", "Enna? Puriyala. {price} ruba.", "What? I did not understand. {price} rupees."),
+    "rude": ("ஐயோ! இப்படியா பேசுவீங்க? {price} ரூபா!", "Ayyo! Ippadiya pesuveenga? {price} ruba!", "Oh! Is that how you talk? {price} rupees!"),
+    "deal": ("சரிங்க, முடிஞ்சது! {price} ரூபா. நன்றி!", "Saringa, mudinjadhu! {price} ruba. Nandri!", "All right, deal! {price} rupees. Thank you!"),
 }
-OPENING = ("வாங்க வாங்க! {price} rupees. Best quality!", "Vaanga vaanga! {price} rupees. Best quality!", "Come, come! {price} rupees. Best quality!")
+def judge(line, game):
+    offer = re.search(r"\d+", line)
+    return rate(line), offer and int(offer.group()), {"tamil": "", "say": line, "meaning": ""}
 
 
-def rate(line, game=None):
+def rate(line):
     words = re.findall(r"[a-z]+|[\u0b80-\u0bff]+", line.casefold())
     found = set(words)
     tamil = sum(w in TAMIL or bool(TAMIL_SCRIPT.search(w)) for w in words)
@@ -40,13 +44,10 @@ def rate(line, game=None):
     )
 
 
-def reply(outcome, game, market=None):
-    return fill(REPLIES[outcome], game.price)
+def reply(game, market):
+    outcome = game.turns[-1].outcome if game.turns else "greeting"
+    return dict(zip(("tamil", "say", "meaning"), (text.format(price=game.price) for text in REPLIES[outcome])))
 
 
-def fill(line, price):
-    return dict(zip(("tamil", "say", "meaning"), (text.format(price=price) for text in line)))
-
-
-def finish(reply, market):
-    return {**reply, "audio": None}
+def speak(text, market):
+    return None

@@ -1,4 +1,4 @@
-"""Every Sarvam call: listen, rate, reply and speak."""
+"""Every Sarvam call: listen, rate, understand, reply and speak."""
 
 import json
 import logging
@@ -11,12 +11,12 @@ from sarvamai import SarvamAI
 
 from . import standin
 from .game import Rating
-from .prompts import RATING_QUESTIONS, REACTIONS, SHOPKEEPER, TURN
+from .prompts import RATING_QUESTIONS, REACTIONS, SHOPKEEPER, TURN, UNDERSTAND
 
 log = logging.getLogger("uvicorn.error")
 TAMIL_WORD = re.compile(r"[\u0b80-\u0bff]+")
 WORD = re.compile(r"[a-z]+|[\u0b80-\u0bff]+", re.IGNORECASE)
-pool = ThreadPoolExecutor(max_workers=8)
+pool = ThreadPoolExecutor(max_workers=16)
 
 
 @cache
@@ -25,7 +25,7 @@ def client():
 
 
 def listen(audio, content_type, market):
-    """Return what was said twice: as mixed script, and in English letters."""
+    """Return what was said, in mixed script and in English letters."""
 
     def transcribe(mode):
         return client().speech_to_text.transcribe(
@@ -39,10 +39,23 @@ def listen(audio, content_type, market):
     return transcribe("codemix"), in_letters.result()
 
 
-def rate(line, game):
+def judge(line, game):
+    """Rate the line and work out what it means."""
+    if TAMIL_WORD.search(line):
+        understood = pool.submit(understand, line, game)
+        return rate(line, game), *understood.result()
+    # Prism misreads Tamil typed in English letters, so tell it what the line means.
+    offer, shown = understand(line, game)
+    return rate(line, game, shown), offer, shown
+
+
+def rate(line, game, shown=None):
+    state = {"item": game.item["name"], "current_price": game.price, "customer_line": line}
+    if shown and shown["tamil"]:
+        state |= {"line_in_tamil_script": shown["tamil"], "line_in_english": shown["meaning"]}
     answers = client().decisions.create(
         model="sarvam-prism",
-        state={"item": game.item["name"], "current_price": game.price, "customer_line": line},
+        state=state,
         questions=RATING_QUESTIONS,
     ).answers
     return Rating(
@@ -50,7 +63,7 @@ def rate(line, game):
         tactic=answers["tactic"].score / 4,
         tamil=tamil_share(line, answers["tamil"].score / 4),
         clear=answers["clear"].noul > 0.4,
-        rude=answers["rude"].noul > 0.6,
+        rude=answers["rude"].noul > 0.8,
         accepts=answers["accepts"].noul > 0.7,
     )
 
@@ -61,54 +74,72 @@ def tamil_share(line, estimate):
     return tamil / len(WORD.findall(line)) if tamil else estimate
 
 
-def reply(outcome, game, market):
-    line = game.lines[-1]
-    messages = [{"role": "system", "content": SHOPKEEPER.format(name=market["shopkeeper"], item=game.item["name"])}]
-    for said, answered in zip(game.lines, game.replies):
-        messages += [{"role": "user", "content": said}, {"role": "assistant", "content": json.dumps({k: answered[k] for k in ("tamil", "say", "meaning")}, ensure_ascii=False)}]
-    messages.append({"role": "user", "content": TURN.format(line=line, reaction=REACTIONS[outcome], price=game.price)})
+def understand(line, game):
+    """Return the price offered, if any, and the line in all three forms."""
     try:
-        content = client().chat.completions_v2(
-            model="sarvam-105b-conversations", messages=messages, temperature=0.6, max_tokens=300
-        ).choices[0].message.content
-        answer = checked(content, game.price)
+        answer = chat(
+            [
+                {"role": "system", "content": UNDERSTAND.format(item=game.item["name"], price=game.price)},
+                {"role": "user", "content": json.dumps({"customer_line": line}, ensure_ascii=False)},
+            ],
+            temperature=0,
+        )
+        offer = answer.get("offer")
+        if isinstance(offer, bool) or not isinstance(offer, (int, float)) or offer <= 0:
+            offer = None
+        return offer and round(offer), {key: str(answer.get(key) or "") for key in ("tamil", "say", "meaning")}
     except Exception as error:
-        log.warning("Using a stock reply: %s", error)
-        return standin.reply(outcome, game, market)
-    if TAMIL_WORD.search(answer["say"]):
-        answer["say"] = None  # finish() fills this in
-    return answer
+        log.warning("Could not work out the meaning: %s", brief(error))
+        return None, {"tamil": "", "say": "", "meaning": ""}
 
 
-def checked(content, price):
-    """Accept the model's line only if it quotes the real price and no other."""
-    answer = json.loads(content[content.index("{") : content.rindex("}") + 1])
+def reply(game, market):
+    """The shopkeeper's answer to the last turn, or his greeting."""
+    turn = game.turns[-1] if game.turns else None
+    outcome = turn.outcome if turn else "greeting"
+    offer = turn.offer if turn else None
+
+    messages = [{"role": "system", "content": SHOPKEEPER.format(name=market["shopkeeper"], item=game.item["name"])}]
+    past = [("A customer arrives.", game.greeting)] + [(t.line, t.reply) for t in game.turns]
+    for said, answered in past:
+        if answered:
+            kept = {key: answered[key] for key in ("tamil", "say", "meaning")}
+            messages += [{"role": "user", "content": said}, {"role": "assistant", "content": json.dumps(kept, ensure_ascii=False)}]
+    said = f"The customer said: {turn.line}" if turn else ""
+    reaction = REACTIONS[outcome].format(offer=offer)
+    messages.append({"role": "user", "content": TURN.format(said=said, reaction=reaction, price=game.price).strip()})
+
+    for _ in range(2):
+        try:
+            return checked(chat(messages, temperature=0.8), game.price, offer)
+        except Exception as error:
+            log.warning("Reply not usable: %s", brief(error))
+    return standin.reply(game, market)
+
+
+def chat(messages, temperature):
+    content = client().chat.completions_v2(
+        model="sarvam-105b-conversations", messages=messages, temperature=temperature, max_tokens=400,
+        response_format={"type": "json_object"},
+    ).choices[0].message.content
+    return json.loads(content[content.index("{") : content.rindex("}") + 1])
+
+
+def checked(answer, price, offer=None):
+    """Accept a reply only if it quotes the real price and invents no other."""
     answer = {key: str(answer[key]).strip() for key in ("tamil", "say", "meaning")}
     for text in answer.values():
-        if set(re.findall(r"\d+", text.replace(",", ""))) != {str(price)}:
+        numbers = {int(n) for n in re.findall(r"\d+", text.replace(",", ""))}
+        if price not in numbers or numbers - {price, offer}:
             raise ValueError(f"wrong price in {text!r}")
+    if not TAMIL_WORD.search(answer["tamil"]) or TAMIL_WORD.search(answer["say"]):
+        raise ValueError(f"wrong script in {answer!r}")
     return answer
 
 
-def in_english_letters(text, market):
-    """Spell Tamil so a newcomer can read it, or None if that fails."""
-    try:
-        return client().text.transliterate(
-            input=text,
-            source_language_code=market["language_code"],
-            target_language_code="en-IN",
-            numerals_format="international",
-        ).transliterated_text
-    except Exception as error:
-        log.warning("No English spelling for this reply: %s", error)
-        return None
-
-
-def finish(reply, market):
-    """Add the voice, and the English spelling if it is missing, side by side."""
-    spelling = None if reply["say"] else pool.submit(in_english_letters, reply["tamil"], market)
-    audio = speak(reply["tamil"], market)
-    return {**reply, "say": reply["say"] or spelling.result(), "audio": audio}
+def brief(error):
+    """Sarvam's errors print pages of headers, so keep only what matters."""
+    return f"{error.status_code} {error.body}" if hasattr(error, "status_code") else repr(error)
 
 
 def speak(text, market):
@@ -122,5 +153,5 @@ def speak(text, market):
             output_audio_codec="mp3",
         ).audios[0]
     except Exception as error:
-        log.warning("No voice for this reply: %s", error)
+        log.warning("No voice for this line: %s", brief(error))
         return None

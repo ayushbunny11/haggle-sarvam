@@ -2,7 +2,7 @@
 
 A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon.
 
-> Work in progress: you can play a full spoken round.
+Pick an item, tap the mic and talk the price down in six turns. Polite Tamil and good reasons lower it. Rudeness raises it, and a silly offer gets you nothing. Reach the target price to win, then see what each of your phrases saved.
 
 ## How it works
 
@@ -10,10 +10,11 @@ A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for
 |---|---|---|
 | Listen | Saaras v4 | Turns mixed Tamil and English speech into text |
 | Rate | Sarvam Prism | Scores each line for politeness, tactic and Tamil |
-| Reply | Sarvam 105B Conversations | Writes the shopkeeper's line |
+| Understand | Sarvam 105B Conversations | Finds any price you offered, and what your line means |
+| Reply | Sarvam 105B Conversations | Writes the shopkeeper's line in Tamil, English letters and English |
 | Speak | Bulbul V4 Flash | Voices the shopkeeper |
 
-The models never set the price. `backend/app/game.py` does, from the scores.
+The models never set the price. `backend/app/game.py` does, from the scores and any offer you make. A reply that quotes the wrong price is thrown away.
 
 ## Setup
 

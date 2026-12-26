@@ -9,7 +9,8 @@ async function call(path, body) {
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
     const detail = data?.detail
-    throw new Error(typeof detail === 'string' ? detail : 'Something went wrong. Please try again.')
+    const error = new Error(typeof detail === 'string' ? detail : 'Something went wrong. Please try again.')
+    throw Object.assign(error, { status: response.status })
   }
   return data
 }
@@ -24,3 +25,4 @@ export function sendSpeech(id, audio) {
 }
 export const acceptPrice = (id) => call(`/rounds/${id}/accept`, {})
 export const walkAway = (id) => call(`/rounds/${id}/walk-away`, {})
+export const getVoice = (id, text) => call(`/rounds/${id}/voice`, { text })

@@ -4,12 +4,14 @@ from dataclasses import dataclass, field
 
 MAX_TURNS = 6
 # Each is a share of the gap between the opening price and the floor.
-BEST_DROP = 0.24
+BEST_DROP = 0.27
 RUDE_RISE = 0.10
 UNCLEAR_RISE = 0.05
 # Even perfect manners only earn this much of the drop in plain English.
 ENGLISH_SHARE = 0.2
 CEILING = 1.1
+# Naming a fair price is a tactic in itself.
+OFFER_TACTIC = 0.6
 
 
 @dataclass
@@ -25,19 +27,33 @@ class Rating:
 
 
 @dataclass
+class Turn:
+    """One line from the player and what it did."""
+
+    line: str
+    outcome: str
+    change: int
+    label: str
+    offer: int | None = None
+    # How the line is shown: Tamil script, English letters and meaning.
+    shown: dict = field(default_factory=dict)
+    reply: dict = field(default_factory=dict)
+
+
+@dataclass
 class Round:
     item: dict
     price: int = 0
     status: str = "open"  # open, final_offer, deal or walked
-    lines: list[str] = field(default_factory=list)
-    replies: list[dict] = field(default_factory=list)
+    turns: list[Turn] = field(default_factory=list)
+    greeting: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.price = self.item["opening"]
 
     @property
     def turns_left(self):
-        return MAX_TURNS - len(self.lines)
+        return MAX_TURNS - len(self.turns)
 
     @property
     def over(self):
@@ -51,29 +67,45 @@ class Round:
     def saved(self):
         return self.item["opening"] - self.price if self.status == "deal" else 0
 
-    def play(self, line, rating):
-        """Apply one line and say what happened to the price."""
+    def play(self, line, rating, offer=None):
+        """Apply one line, with the price the player named if any."""
         if self.status != "open":
             raise ValueError("This round is not taking more lines.")
-        repeated = _plain(line) in map(_plain, self.lines)
-        self.lines.append(line)
-
-        if rating.accepts and rating.clear and not rating.rude:
+        before = self.price
+        outcome = self._apply(line, rating, offer)
+        turn = Turn(line, outcome, self.price - before, _label(outcome, rating), offer)
+        self.turns.append(turn)
+        if outcome == "deal":
             self.status = "deal"
+        elif self.turns_left == 0:
+            self.status = "final_offer"
+        return turn
+
+    def _apply(self, line, rating, offer):
+        if rating.rude:
+            self._move(RUDE_RISE)
+            return "rude"
+        if offer is not None:
+            if offer >= self.price:
+                return "deal"
+            if offer < self.item["floor"]:
+                return "lowball"
+        elif rating.accepts and rating.clear:
             return "deal"
+        if _plain(line) in (_plain(turn.line) for turn in self.turns):
+            return "repeated"
+        if offer is None and not rating.clear:
+            self._move(UNCLEAR_RISE)
+            return "unclear"
 
         before = self.price
-        change = 0 if repeated and not rating.rude else _change(rating)
-        self._move(change)
-        if self.turns_left == 0:
-            self.status = "final_offer"
-
-        if rating.rude:
-            return "rude"
-        if repeated:
-            return "repeated"
-        if not rating.clear:
-            return "unclear"
+        tactic = rating.tactic if offer is None else max(rating.tactic, OFFER_TACTIC)
+        skill = (_score(rating.politeness) + _score(tactic)) / 2
+        language = ENGLISH_SHARE + (1 - ENGLISH_SHARE) * _score(rating.tamil)
+        self._move(-BEST_DROP * skill * language)
+        if offer is not None and self.price <= offer:
+            self.price = offer  # they meet at the player's price
+            return "deal"
         if self.price < before:
             return "lower"
         return "lowest" if self.price == self.item["floor"] else "same"
@@ -95,14 +127,25 @@ class Round:
         self.price = max(floor, min(price, round(opening * CEILING)))
 
 
-def _change(rating):
-    if rating.rude:
-        return RUDE_RISE
-    if not rating.clear:
-        return UNCLEAR_RISE
-    skill = (_score(rating.politeness) + _score(rating.tactic)) / 2
-    language = ENGLISH_SHARE + (1 - ENGLISH_SHARE) * _score(rating.tamil)
-    return -BEST_DROP * skill * language
+def _label(outcome, rating):
+    """Say why the price did what it did."""
+    if outcome in LABELS:
+        return LABELS[outcome]
+    if rating.tamil < 0.35:
+        return "Try more Tamil"
+    if rating.tactic >= 0.45:
+        return "Good reason"
+    return "Polite Tamil" if rating.politeness >= 0.65 else "Good Tamil"
+
+
+LABELS = {
+    "deal": "Deal",
+    "lowball": "Lowball",
+    "rude": "Rude",
+    "repeated": "Said already",
+    "unclear": "Not clear",
+    "lowest": "Lowest price",
+}
 
 
 def _score(value):

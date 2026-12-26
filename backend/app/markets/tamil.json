@@ -4,16 +4,27 @@
   "shopkeeper": "Murugan",
   "voice": "ilango_ta_customer",
   "items": [
-    { "id": "mangoes", "name": "Mangoes, 1 kg", "tamil": "மாம்பழம்", "opening": 200, "target": 120, "floor": 90, "step": 5 },
-    { "id": "lamp", "name": "Brass lamp", "tamil": "குத்துவிளக்கு", "opening": 1800, "target": 1100, "floor": 850, "step": 10 },
-    { "id": "saree", "name": "Cotton saree", "tamil": "சேலை", "opening": 2500, "target": 1500, "floor": 1150, "step": 10 }
+    {
+      "id": "mangoes", "name": "Mangoes, 1 kg", "tamil": "மாம்பழம்", "opening": 200, "target": 120, "floor": 90, "step": 5,
+      "offer_hint": { "say": "anna, nooru ruba", "tamil": "அண்ணா, நூறு ரூபா", "meaning": "Brother, one hundred rupees" }
+    },
+    {
+      "id": "saree", "name": "Silk saree", "tamil": "பட்டுப் புடவை", "opening": 3000, "target": 1800, "floor": 1400, "step": 10,
+      "offer_hint": { "say": "anna, aayirathi ainooru ruba", "tamil": "அண்ணா, ஆயிரத்தி ஐநூறு ரூபா", "meaning": "Brother, one thousand five hundred rupees" }
+    },
+    {
+      "id": "pot", "name": "Brass pot", "tamil": "பித்தளைப் பானை", "opening": 900, "target": 550, "floor": 430, "step": 10,
+      "offer_hint": { "say": "anna, ainooru ruba", "tamil": "அண்ணா, ஐநூறு ரூபா", "meaning": "Brother, five hundred rupees" }
+    }
   ],
   "hints": [
-    { "say": "Anna, konjam korachu kudunga", "tamil": "அண்ணா, கொஞ்சம் குறைச்சு குடுங்க", "meaning": "Brother, please reduce it a little" },
-    { "say": "Vilai romba adhigam anna", "tamil": "விலை ரொம்ப அதிகம் அண்ணா", "meaning": "The price is too high, brother" },
-    { "say": "Pakkathu kadaila kammiya irukku anna", "tamil": "பக்கத்து கடைல கம்மியா இருக்கு அண்ணா", "meaning": "It is cheaper at the next shop, brother" },
-    { "say": "Rendu vaanguren, nalla vilai sollunga", "tamil": "ரெண்டு வாங்குறேன், நல்ல விலை சொல்லுங்க", "meaning": "I will buy two, tell me a good price" },
-    { "say": "Naan adikkadi varuven anna", "tamil": "நான் அடிக்கடி வருவேன் அண்ணா", "meaning": "I will come here often, brother" },
-    { "say": "Kadaisi vilai sollunga anna", "tamil": "கடைசி விலை சொல்லுங்க அண்ணா", "meaning": "Tell me your last price, brother" }
+    { "say": "romba adhigam anna!", "tamil": "ரொம்ப அதிகம் அண்ணா!", "meaning": "That's too much, brother!" },
+    { "say": "konjam korachu kudunga", "tamil": "கொஞ்சம் கொறச்சு குடுங்க", "meaning": "Please reduce it a little" },
+    { "say": "vera kadaila paakuren", "tamil": "வேற கடையில பாக்குறேன்", "meaning": "I'll try another shop" },
+    { "say": "rendu vaanguren, nalla vilai sollunga", "tamil": "ரெண்டு வாங்குறேன், நல்ல விலை சொல்லுங்க", "meaning": "I'll buy two, tell me a good price" },
+    { "say": "naan adikkadi varuven anna", "tamil": "நான் அடிக்கடி வருவேன் அண்ணா", "meaning": "I'll come here often, brother" },
+    { "say": "evlo kammi pannuveenga?", "tamil": "எவ்ளோ கம்மி பண்ணுவீங்க?", "meaning": "How much can you reduce?" },
+    { "say": "pakkathu kadaila kammiya irukku anna", "tamil": "பக்கத்து கடைல கம்மியா இருக்கு அண்ணா", "meaning": "It's cheaper at the next shop, brother" },
+    { "say": "kadaisi vilai sollunga anna", "tamil": "கடைசி விலை சொல்லுங்க அண்ணா", "meaning": "Tell me your last price, brother" }
   ]
 }
