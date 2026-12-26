@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.game import FREE_LINES, MAX_TURNS, Rating, Round
+from app import main
+from app.limits import REQUESTS_PER_ROUND, DailyLimit
 from app.main import MARKET, app
 from app.sarvam import checked, spoken
 from app.standin import judge
@@ -180,3 +182,29 @@ def test_replies_must_use_the_right_scripts():
 def test_the_page_never_learns_the_floor():
     client = TestClient(app)
     assert "floor" not in client.get("/api/market").text
+
+
+def test_each_visitor_and_each_day_has_a_limit():
+    limit = DailyLimit(per_visitor=2, per_day=3)
+    assert limit.use("a") is None and limit.use("a") is None
+    assert "your 2 rounds" in limit.use("a")
+    assert limit.use("b") is None
+    assert "sold out" in limit.use("c")
+    limit.today = lambda: "tomorrow"
+    assert limit.use("a") is None
+
+
+def test_over_the_limit_no_round_starts(monkeypatch):
+    monkeypatch.setattr(main, "VOICE", True)
+    monkeypatch.setattr(main, "limit", DailyLimit(per_visitor=1, per_day=9))
+    client = TestClient(app)
+    assert client.post("/api/rounds", json={"item_id": "pot"}).status_code == 200
+    assert client.post("/api/rounds", json={"item_id": "pot"}).status_code == 429
+
+
+def test_one_round_cannot_be_used_forever():
+    game = Round(MARKET["items"][0])
+    for _ in range(REQUESTS_PER_ROUND):
+        main.spend(game)
+    with pytest.raises(main.HTTPException):
+        main.spend(game)

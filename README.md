@@ -45,6 +45,22 @@ To serve everything from Python instead, run `npm run build` in `frontend`, rest
 
 Without a Sarvam key you can still play by typing, against a simple keyword matcher.
 
+## Put it online
+
+The `Dockerfile` builds the page and the server into one container. `render.yaml` sets it up on [Render](https://render.com):
+
+1. In Render, choose **New > Blueprint** and pick this repository.
+2. Paste your Sarvam API key when it asks for `SARVAM_API_KEY`.
+
+It must run as one instance, because rounds and limits are kept in memory. Browsers only allow the mic over HTTPS, which Render provides.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ROUNDS_PER_VISITOR` | 8 | Rounds one visitor (IP address) can start each day |
+| `ROUNDS_PER_DAY` | 60 | Rounds everyone together can start each day |
+
+Days start at midnight in India. A restart resets the counts.
+
 ## Tests
 
 ```sh

@@ -54,6 +54,7 @@ class Round:
     status: str = "open"  # open, final_offer, deal or walked
     turns: list[Turn] = field(default_factory=list)
     greeting: dict = field(default_factory=dict)
+    requests: int = 0  # how many cost credits
 
     def __post_init__(self):
         self.price = self.item["opening"]

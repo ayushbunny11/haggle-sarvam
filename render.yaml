@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: haggle
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: dev
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: ROUNDS_PER_VISITOR
+        value: "8"
+      - key: ROUNDS_PER_DAY
+        value: "60"

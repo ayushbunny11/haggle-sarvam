@@ -7,13 +7,14 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import sarvam, standin
 from .game import MAX_TURNS, Round
+from .limits import REQUESTS_PER_ROUND, ROUNDS_PER_DAY, ROUNDS_PER_VISITOR, DailyLimit
 
 MARKET = json.loads((Path(__file__).parent / "markets" / "tamil.json").read_text("utf-8"))
 ITEMS = {item["id"]: item for item in MARKET["items"]}
@@ -24,7 +25,8 @@ VOICE = bool(os.environ.get("SARVAM_API_KEY"))
 shopkeeper = sarvam if VOICE else standin
 log = logging.getLogger("uvicorn.error")
 
-app = FastAPI(title="Haggle")
+app = FastAPI(title="Haggle", docs_url=None, redoc_url=None, openapi_url=None)
+limit = DailyLimit(ROUNDS_PER_VISITOR, ROUNDS_PER_DAY)
 rounds: dict[str, Round] = {}  # in memory, so a restart ends every round
 
 
@@ -40,6 +42,13 @@ def find(round_id):
     if round_id not in rounds:
         raise HTTPException(404, "That round has ended. Please start a new one.")
     return rounds[round_id]
+
+
+def spend(game):
+    """Count a request that costs credits, so one round can't be used forever."""
+    game.requests += 1
+    if game.requests > REQUESTS_PER_ROUND:
+        raise HTTPException(429, "This round has gone on too long. Please take the price or walk away.")
 
 
 def public_item(item):
@@ -103,9 +112,11 @@ def market():
 
 
 @app.post("/api/rounds")
-def start(body: NewRound):
+def start(body: NewRound, request: Request):
     if body.item_id not in ITEMS:
         raise HTTPException(404, "We don't sell that.")
+    if VOICE and (reason := limit.use(request.client.host if request.client else "unknown")):
+        raise HTTPException(429, reason)
     game = Round(ITEMS[body.item_id])
     game.greeting = shopkeeper.reply(game, MARKET)
     while len(rounds) >= MAX_ROUNDS:
@@ -136,6 +147,7 @@ def take_turn(round_id, get_line):
     game = find(round_id)
     if game.status != "open":
         raise HTTPException(409, "This round is not taking more lines.")
+    spend(game)
     marks = [("start", time.perf_counter())]
     try:
         line, heard = get_line()
@@ -183,6 +195,7 @@ def voice(round_id: str, text: str):
         raise HTTPException(503, "Voice is off because no Sarvam key is set.")
     if text in sounds:
         return Response(sounds[text], media_type="audio/mpeg")
+    spend(game)
     chunks = sarvam.speak(text, MARKET)
     try:
         first = next(chunks)  # so a failure is still a proper error
