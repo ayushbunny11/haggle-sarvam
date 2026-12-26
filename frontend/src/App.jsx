@@ -89,6 +89,7 @@ export default function App() {
           onSpeak={(audio) => run(() => api.sendSpeech(round.id, audio))}
           onType={(text) => run(() => api.sendLine(round.id, text))}
           onReplay={() => playText(reply.tamil)}
+          onPlay={playText}
           onHint={() => show('hint')}
           onError={setMessage}
           onQuiet={quiet}

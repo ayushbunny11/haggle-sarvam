@@ -176,6 +176,8 @@ button.chip[aria-label] { font-size: 1.4rem; }
 .bubble small { color: var(--grey); }
 .bubble.me { align-self: flex-end; border-radius: 20px 20px 6px 20px; background: var(--purple); color: #fff; }
 .bubble.me small { color: #e4e1ff; }
+.teach > small { display: block; margin-bottom: 6px; color: var(--purple); font-weight: 700; }
+.teach .card { border: 2px solid var(--yellow); }
 .exchange .tag { align-self: flex-end; }
 
 .dock { flex-shrink: 0; margin: 0 14px 14px; padding: 10px 16px; border-radius: 28px; background: #fff; box-shadow: var(--shadow); text-align: center; }

@@ -12,6 +12,7 @@ POLITE = {"anna", "akka", "please", "nandri", "vanakkam", "kudunga", "sollunga",
 TACTIC = {"adhigam", "kammiya", "korachu", "rendu", "adikkadi", "kadaisi", "expensive", "cheaper", "discount", "two", "often", "last", "vera", "kammi", "அதிகம்", "கம்மியா", "கொறச்சு", "குறைச்சு", "வேற", "கம்மி", "ரெண்டு", "அடிக்கடி", "கடைசி"}
 TAMIL = {"anna", "akka", "nandri", "vanakkam", "konjam", "korachu", "kudunga", "vilai", "romba", "adhigam", "pakkathu", "kadaila", "kammiya", "irukku", "rendu", "vaanguren", "nalla", "sollunga", "naan", "adikkadi", "varuven", "kadaisi", "vera", "paakuren", "evlo", "kammi", "pannuveenga", "ruba", "nooru", "sari", "eduthukkuren"}
 RUDE = {"stupid", "idiot", "cheat", "thief", "shut", "muttal", "முட்டாள்"}
+HELP = re.compile(r"how much( is|\b.*\banna|\?|$)|no tamil|tamil illa|don't (know|understand|speak)|english", re.IGNORECASE)
 ACCEPT = {"eduthukkuren", "எடுத்துக்குறேன்", "deal"}
 
 REPLIES = {
@@ -22,9 +23,12 @@ REPLIES = {
     "lowest": ("ஐயோ, {price} ரூபா தான் கடைசி விலை!", "Ayyo, {price} ruba dhaan kadaisi vilai!", "Oh no, {price} rupees is the last price!"),
     "repeated": ("அதையே சொல்றீங்க! {price} ரூபா தான்.", "Adhaiye solreenga! {price} ruba dhaan.", "You are saying the same thing! It is {price} rupees."),
     "unclear": ("என்ன? புரியல. {price} ரூபா.", "Enna? Puriyala. {price} ruba.", "What? I did not understand. {price} rupees."),
+    "help": ("கவலை வேண்டாம்ங்க! {price} ரூபா. தமிழ்ல பேசுங்க!", "Kavalai vendaamnga! {price} ruba. Tamizhla pesunga!", "Don't worry! {price} rupees. Try it in Tamil!"),
     "rude": ("ஐயோ! இப்படியா பேசுவீங்க? {price} ரூபா!", "Ayyo! Ippadiya pesuveenga? {price} ruba!", "Oh! Is that how you talk? {price} rupees!"),
     "deal": ("சரிங்க, முடிஞ்சது! {price} ரூபா. நன்றி!", "Saringa, mudinjadhu! {price} ruba. Nandri!", "All right, deal! {price} rupees. Thank you!"),
 }
+
+
 def judge(line, game):
     offer = re.search(r"\d+", line)
     return rate(line), offer and int(offer.group()), {"tamil": "", "say": line, "meaning": ""}
@@ -41,6 +45,7 @@ def rate(line):
         clear=len(words) >= 2 or bool(found & ACCEPT),
         rude=bool(found & RUDE),
         accepts=bool(found & ACCEPT),
+        needs_help=bool(HELP.search(line)),
     )
 
 

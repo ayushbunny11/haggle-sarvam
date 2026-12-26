@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Stage from '../Stage.jsx'
+import Phrase from '../Phrase.jsx'
 import { changeText, rupees } from '../format.js'
 import { useRecorder } from '../useRecorder.js'
 
@@ -13,7 +14,7 @@ function Bubble({ who, line }) {
   )
 }
 
-export default function Haggle({ market, round, busy, error, onSpeak, onType, onReplay, onHint, onError, onQuiet, onAccept, onWalkAway }) {
+export default function Haggle({ market, round, busy, error, onSpeak, onType, onReplay, onPlay, onHint, onError, onQuiet, onAccept, onWalkAway }) {
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(!market.voice)
   const [leaving, setLeaving] = useState(false)
@@ -29,7 +30,7 @@ export default function Haggle({ market, round, busy, error, onSpeak, onType, on
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [round.turn, busy, recording, error])
+  }, [round.turns.length, busy, recording, error])
 
   function talk() {
     if (recording) return stop()
@@ -66,8 +67,14 @@ export default function Haggle({ market, round, busy, error, onSpeak, onType, on
         {round.turns.map((t, i) => (
           <div key={i} className="exchange">
             <Bubble who="me" line={t.shown} />
-            {t.outcome !== 'deal' && <span className="tag">{t.label} · {changeText(t.change)}</span>}
+            {t.outcome !== 'deal' && <span className="tag">{t.label} · {t.free ? 'free' : changeText(t.change)}</span>}
             <Bubble who="him" line={t.reply} />
+            {open && t === last && t.teach && (
+              <div className="teach">
+                <small>Say it in Tamil</small>
+                <Phrase phrase={t.teach} onPlay={market.voice && onPlay} />
+              </div>
+            )}
           </div>
         ))}
         {error}

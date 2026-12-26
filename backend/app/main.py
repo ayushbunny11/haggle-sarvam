@@ -53,11 +53,26 @@ def hints_for(item):
     return [*MARKET["hints"][:2], item["offer_hint"], *MARKET["hints"][2:]]
 
 
+def unused_hints(game):
+    used = {plain(text) for turn in game.turns for text in (turn.line, turn.shown.get("say", ""), turn.shown.get("tamil", ""))}
+    unused = [hint for hint in hints_for(game.item) if not {plain(hint["say"]), plain(hint["tamil"])} & used]
+    return unused or hints_for(game.item)
+
+
+def lesson(turn, game):
+    """Pick a Tamil line to try next, if the player needs one."""
+    hints = unused_hints(game)
+    next_hint = hints[sum(t.teach is not None for t in game.turns) % len(hints)]
+    if turn.outcome in ("help", "unclear"):
+        return next_hint
+    if turn.english and turn.outcome in ("lower", "same", "repeated"):
+        return turn.shown.get("in_tamil") or next_hint
+    return None
+
+
 def view(round_id, audio=None):
     """What the page needs to draw the round, plus sound for the newest reply."""
     game = rounds[round_id]
-    used = {plain(text) for turn in game.turns for text in turn.shown.values()}
-    unused = [hint for hint in hints_for(game.item) if not {plain(hint["say"]), plain(hint["tamil"])} & used]
     return {
         "id": round_id,
         "item": public_item(game.item),
@@ -65,14 +80,14 @@ def view(round_id, audio=None):
         "status": game.status,
         "won": game.won,
         "saved": game.saved,
-        "turn": len(game.turns),
+        "turn": game.turns_used,
         "max_turns": MAX_TURNS,
         "greeting": game.greeting,
         "turns": [
-            {"shown": t.shown, "reply": t.reply, "change": t.change, "label": t.label, "outcome": t.outcome}
+            {"shown": t.shown, "reply": t.reply, "change": t.change, "label": t.label, "outcome": t.outcome, "free": t.free, "teach": t.teach}
             for t in game.turns
         ],
-        "hints": unused or hints_for(game.item),
+        "hints": unused_hints(game),
         "audio": audio,
     }
 
@@ -147,6 +162,7 @@ def take_turn(round_id, get_line):
     turn.shown = {**shown, "say": heard or line}
     if heard:
         turn.shown["tamil"] = line
+    turn.teach = lesson(turn, game)
     turn.reply = shopkeeper.reply(game, MARKET)
     marks.append(("reply", time.perf_counter()))
     audio = shopkeeper.speak(turn.reply["tamil"], MARKET)
@@ -165,7 +181,7 @@ MAX_SOUNDS = 300
 def voice(round_id: str, body: Voice):
     """Say a hint or a line from this round. Nothing else, so it can't be misused."""
     game = find(round_id)
-    known = [*hints_for(game.item), *(turn.shown for turn in game.turns), game.greeting, *(turn.reply for turn in game.turns)]
+    known = [*hints_for(game.item), *(turn.shown for turn in game.turns), game.greeting, *(turn.reply for turn in game.turns), *(turn.teach for turn in game.turns if turn.teach)]
     if body.text not in [line["tamil"] for line in known]:
         raise HTTPException(404, "I don't know that line.")
     if body.text not in sounds:

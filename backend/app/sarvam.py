@@ -11,11 +11,12 @@ from sarvamai import SarvamAI
 
 from . import standin
 from .game import Rating
-from .prompts import RATING_QUESTIONS, REACTIONS, SHOPKEEPER, TURN, UNDERSTAND
+from .prompts import ENGLISH, RATING_QUESTIONS, REACTIONS, SHOPKEEPER, TURN, UNDERSTAND
 
 log = logging.getLogger("uvicorn.error")
 TAMIL_WORD = re.compile(r"[\u0b80-\u0bff]+")
 WORD = re.compile(r"[a-z]+|[\u0b80-\u0bff]+", re.IGNORECASE)
+ONE_KILO = re.compile(r"\b1 ?(?:kg|kilo|கிலோ)", re.IGNORECASE)  # an amount, not a price
 pool = ThreadPoolExecutor(max_workers=16)
 
 
@@ -65,6 +66,7 @@ def rate(line, game, shown=None):
         clear=answers["clear"].noul > 0.4,
         rude=answers["rude"].noul > 0.8,
         accepts=answers["accepts"].noul > 0.7,
+        needs_help=answers["needs_help"].noul > 0.6,
     )
 
 
@@ -87,7 +89,11 @@ def understand(line, game):
         offer = answer.get("offer")
         if isinstance(offer, bool) or not isinstance(offer, (int, float)) or offer <= 0:
             offer = None
-        return offer and round(offer), {key: str(answer.get(key) or "") for key in ("tamil", "say", "meaning")}
+        shown = {key: str(answer.get(key) or "") for key in ("tamil", "say", "meaning")}
+        better = answer.get("in_tamil")
+        if isinstance(better, dict) and TAMIL_WORD.search(str(better.get("tamil"))) and better.get("say"):
+            shown["in_tamil"] = {"say": str(better["say"]), "tamil": str(better["tamil"]), "meaning": shown["meaning"]}
+        return offer and round(offer), shown
     except Exception as error:
         log.warning("Could not work out the meaning: %s", brief(error))
         return None, {"tamil": "", "say": "", "meaning": ""}
@@ -107,6 +113,8 @@ def reply(game, market):
             messages += [{"role": "user", "content": said}, {"role": "assistant", "content": json.dumps(kept, ensure_ascii=False)}]
     said = f"The customer said: {turn.line}" if turn else ""
     reaction = REACTIONS[outcome].format(offer=offer)
+    if turn and turn.english:
+        reaction += " " + ENGLISH
     messages.append({"role": "user", "content": TURN.format(said=said, reaction=reaction, price=game.price).strip()})
 
     for _ in range(2):
@@ -129,7 +137,7 @@ def checked(answer, price, offer=None):
     """Accept a reply only if it quotes the real price and invents no other."""
     answer = {key: str(answer[key]).strip() for key in ("tamil", "say", "meaning")}
     for text in answer.values():
-        numbers = {int(n) for n in re.findall(r"\d+", text.replace(",", ""))}
+        numbers = {int(n) for n in re.findall(r"\d+", ONE_KILO.sub("", text.replace(",", "")))}
         if price not in numbers or numbers - {price, offer}:
             raise ValueError(f"wrong price in {text!r}")
     if not TAMIL_WORD.search(answer["tamil"]) or TAMIL_WORD.search(answer["say"]):

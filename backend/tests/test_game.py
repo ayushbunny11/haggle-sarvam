@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.game import MAX_TURNS, Rating, Round
+from app.game import FREE_LINES, MAX_TURNS, Rating, Round
 from app.main import MARKET, app
 from app.sarvam import checked
 from app.standin import judge
@@ -45,9 +45,29 @@ def test_says_so_at_the_lowest_price(game):
     assert game.play("line", GOOD).outcome == "lowest"
 
 
-@pytest.mark.parametrize("bad", [Rating(rude=True), Rating(clear=False)])
-def test_rude_or_unclear_lines_raise_the_price(game, bad):
-    game.play("bad", bad)
+HELP = Rating(needs_help=True, clear=False)
+
+
+@pytest.mark.parametrize("stuck", [HELP, Rating(clear=False)])
+def test_being_stuck_never_raises_the_price_and_is_free_at_first(game, stuck):
+    for n in range(FREE_LINES):
+        game.play("how much, anna?", stuck)
+    assert game.turns_used == 0
+    game.play("how much, anna?", stuck)
+    assert game.turns_used == 1
+    assert game.price == game.item["opening"]
+
+
+def test_a_beginner_is_taught_a_line():
+    client = TestClient(app)
+    started = client.post("/api/rounds", json={"item_id": "mangoes"}).json()
+    after = client.post(f"/api/rounds/{started['id']}/turns", json={"text": "I don't know Tamil"}).json()
+    assert after["turn"] == 0 and after["price"] == 200
+    assert after["turns"][0]["teach"]["say"]
+
+
+def test_rude_lines_raise_the_price(game):
+    game.play("bad", Rating(rude=True))
     assert game.price > game.item["opening"]
 
 
@@ -130,6 +150,12 @@ def test_replies_may_repeat_the_offer_but_no_other_price():
     assert checked(shocked, 175, 50)
     with pytest.raises(ValueError):
         checked(shocked, 175)
+
+
+def test_replies_may_say_one_kilo():
+    assert checked(line("1 கிலோவுக்கு 175 ரூபா", "1 kilovukku 175 ruba", "1 kg is 175 rupees"), 175)
+    with pytest.raises(ValueError):
+        checked(line("1 ரூபா, 175 ரூபா", "1 ruba, 175 ruba", "1 rupee, 175 rupees"), 175)
 
 
 def test_replies_must_use_the_right_scripts():
