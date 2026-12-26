@@ -2,7 +2,7 @@
   "language": "Tamil",
   "language_code": "ta-IN",
   "shopkeeper": "Murugan",
-  "voice": "ilango_ta_customer",
+  "voice": "vijay_ta_narration",
   "items": [
     {
       "id": "mangoes", "name": "Mangoes, 1 kg", "tamil": "மாம்பழம்", "opening": 200, "target": 120, "floor": 90, "step": 5,
