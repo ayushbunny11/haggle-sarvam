@@ -1,6 +1,6 @@
 # Haggle
 
-A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon.
+A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon by Ayush Padhy, with Claude.
 
 **Play it: https://haggle-x3np.onrender.com** (allow the mic; the first load can take a minute if the site is asleep)
 
