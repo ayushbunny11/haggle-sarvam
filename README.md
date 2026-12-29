@@ -2,6 +2,8 @@
 
 A voice game where you bargain in Tamil with a stubborn AI shopkeeper. Built for the Sarvam Year-End Hackathon.
 
+**Play it: https://haggle-x3np.onrender.com** (allow the mic; the first load can take a minute if the site is asleep)
+
 Pick an item, then just talk: the mic stays open and Murugan answers when you pause. You have six turns to get the price down. Polite Tamil and good reasons lower it. Rudeness raises it, and a silly offer gets you nothing. No Tamil yet? Murugan understands English, and shows you a Tamil line to try next. Reach the target price to win, then see what each of your phrases saved.
 
 ## How it works
